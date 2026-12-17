@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="" xml:lang="">
+  <head>
+    <title>STAT5003 Presentation W06G01</title>
+    <meta charset="utf-8" />
+    <meta name="author" content="Jasmine Hwee Ying Lai, Sijing Chen, Yilong Xie, Wyun Ng, Qingyu Yu" />
+    <script src="libs/header-attrs-2.29/header-attrs.js"></script>
+    <link href="libs/remark-css-0.0.1/default.css" rel="stylesheet" />
+    <link href="libs/remark-css-0.0.1/metropolis.css" rel="stylesheet" />
+    <link rel="stylesheet" href="presenter.css" type="text/css" />
+  </head>
+  <body>
+    <textarea id="source">
+class: center, middle, inverse, title-slide
+
+.title[
+# STAT5003 Presentation W06G01
+]
+.subtitle[
+## ⚔ with xaringan
+]
+.author[
+### Jasmine Hwee Ying Lai, Sijing Chen, Yilong Xie, Wyun Ng, Qingyu Yu
+]
+.institute[
+### University of Sydney
+]
+.date[
+### 2016/12/12 (updated: 2025-05-19)
+]
+
+---
+
+
+# Problem Definition
+.pull-left[
+### Why is readmission a concern?
+- Diabetes requires long-term care and multiple hospitalizations
+- Early readmission increases:
+    - Patient stress
+    - Hospital burden
+    - Medical cost
+
+### Real-world impact
+- Medicare penalizes high 30-day readmissions in the US
+- Early prediction helps:
+    - Identify risks
+    - ️ Improve care
+    - Cut readmissions
+]
+
+.pull-right[
+### Our Goal
+- Build a **multi-class model** on hospital data
+
+### Predict 3 outcomes:
+- `&lt;30`: Readmitted within 30 days
+- `&gt;30`: Readmitted after 30 days
+- `NO`: Not readmitted
+
+### Why it matters:
+- Identify high-risk patients
+- Allocate resources better
+- Reduce penalties &amp; cost
+]
+&lt;div class="presenter-note"&gt;Presenter: Sijing&lt;/div&gt;
+---
+
+&lt;div class="presenter-note"&gt;Presenter: Yilong&lt;/div&gt;
+# Data Description
+- Display the information about whether patients were readmitted or not. 
+- The readmitted outcomes are divided into being readmitted within 30 days and being readmitted after 30 days from 1999 to 2008 in the United States’ hospitals. 
+- There are more than 100 thousand instances and over 50 attributes, dominantly categorical and numeric, where over one thirds of the features are integers and the rest are objects. 
+- Most of these features focus on demographic details(like race and age), admission, discharge, diabetes’ diagnosis and medicine information.
+- The missing values are present in the dataset, where we are able to deal with the empty values in each column if it’s appropriate. 
+---
+
+# Data Cleaning Overview
+&lt;div class="presenter-note"&gt;Presenter: Qingyu&lt;/div&gt;
+- **Removed missing and irrelevant fields**
+  - Replaced missing values with NA
+  - Dropped `weight`, `payer_code`, `medical_specialty` due to &gt;30% missing
+
+- **Removed unique identifiers**
+  - Dropped `encounter_id` and `patient_nbr` (no predictive value)
+
+- **Dropped uninformative drug features**
+  - 12 drug dosage columns removed (≥99.8% identical values)
+
+- **Handled duplicates &amp; outliers**
+  - Removed duplicate row, replaced outliers with median
+
+- **Scaled numeric variables**
+  - Applied Min-Max scaling to normalize values between 0 and 1
+
+---
+# Feature Transformation &amp; Preparation
+&lt;div class="presenter-note"&gt;Presenter: Qingyu&lt;/div&gt;
+
+- **ICD9 Code Mapping**
+
+  - `diag_1`, `diag_2`, `diag_3` grouped into **17 categories** for interpretability
+
+- **New feature creation**
+
+  - Combined `number_outpatient`, `number_emergency`, `number_inpatient` into `visit_total`
+
+- **Categorical encoding**
+
+  - Converted character variables into factors
+  
+  - Additional One-Hot Encoding applied during model preparation
+
+
+---
+
+# Target Class Distribution &amp; Numerical Data Exploration
+&lt;div class="presenter-note"&gt;Presenter: Wyun&lt;/div&gt;
+.pull-left[
+### Target Class Distribution
+
+&lt;img src="images/Target_Class_Distribution.png" style="width:80%;"&gt;
+
+- “NO” (no readmission) is the majority class  
+- “&gt;30” (late readmission) is the second largest  
+- “&lt;30” is the **minority class**, only ~11%
+]
+
+.pull-right[
+### Correlation Heatmap
+
+&lt;img src="images/Correlation_Heatmap.png" style="width:80%;"&gt;
+
+- Strong correlation:  
+  `num_medications` ↑ ⇒ `time_in_hospital` ↑  
+- Suggests co-variation in medical intensity  
+- Motivates **feature reduction** or **PCA**
+]
+
+---
+# PCA Biplot &amp; Feature Insights
+&lt;div class="presenter-note"&gt;Presenter: Wyun&lt;/div&gt;
+.center[
+&lt;img src="images/PCA.png" style="height:280px;"&gt;
+]
+
+
+
+### Key Insights from PCA:
+- Elliptical shape → no clear separation of classes  
+- PC1 driven by: `num_medications`, `num_lab_procedures`, `time_in_hospital`  
+- PC2 driven by: `discharge_disposition_id`, `admission_source_id`  
+- PCA reveals strong **feature co-variation**  
+- Justifies dimensionality reduction and use of **non-linear classifiers**
+
+
+---
+# Plan for Evaluation
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+- The positive case is **"&lt;30"** which is the minority class in the dataset.
+
+| Metrics         | Insight                                 | Objective |
+|---------------|---------------------------------------------------|---|
+| Precision     | How many positive predictions are correct? | Reducing FP|
+| Recall        | How many positive cases are found? | Reducing FN|
+| F1-score      | A balanced score between precision and recall.  | Balanced performance|
+| Macro F1-score      | Average F1-score of three classes.  | Overall class balance |
+
+- Increasing Precision typically reduces Recall, and vice versa
+- **High Recall** increase the clinical burden and resource misallocation by flagging too many patients unnecessarily.
+- **High Precision** may miss actual cases which lead to delay of treatment.
+- Goal: Balanced trade-off between Precision and Recall to ensure effectiveness and efficiency in clinical decision-making.
+
+
+---
+&lt;div class="presenter-note"&gt;Presenter: Yilong&lt;/div&gt;
+
+# Logistic regression implementation
+### A parametric algorithm in the field of machine learning for classifications. 
+- For this project, it’s used to make predictions of whether a patient needs to be readmitted according to more than 20 features, both categorically and numerically. 
+- If readmitted, the outcomes were whether a patient was admitted within or after 30 days.
+- My implementation: 
+  
+  - Firstly, converted all the categorical features into numeric ones, like 0, 1, 2, 3….
+  
+  - Split the data into training set and testing set, which came in the ratio of 7:3. 
+  
+  - Set up a dataframe for all the results we needed, like precision, recall, F1 and runtime.
+  
+  - Used cross validation of 5 folds and glmnet function with minimum lambda value to get the results for 3 classes as well as the macro F1 value.
+
+---
+&lt;div class="presenter-note"&gt;Presenter: Yilong&lt;/div&gt;
+# Logistic Regression Results
+
+| class |   precision   |   recall    |   F1     |    runtime    |
+|:------|:--------------|:------------|:---------|:--------------|
+|   No  |   0.6209196   |  0.5998299  | 0.6101925|   10.626449s  |
+|  &lt;30  |   0.1105215	  |  0.4951570  | 0.1807080|   10.655509s  |
+|  &gt;30  |   0.4144457   |  0.6387508  | 0.5027125|    8.560321s  |
+-Macro F1 for three classes: 0.3685803
+
+
+
+---
+&lt;div class="presenter-note"&gt;Presenter: Qingyu&lt;/div&gt;
+# LDA &amp; QDA: Linear vs Quadratic Discriminant Analysis
+
+- **LDA** assumes features are normally distributed with **shared covariance**
+
+- **QDA** allows **class-specific covariance**, offering more flexibility
+
+- Both are **parametric** classifiers (no hyperparameters)
+
+
+## Feature Selection &amp; Model Setup
+
+- The dataset was randomly split: 80% training, 20% testing
+
+- Feature selection performed nested CV using bestsubset, forward and backward 
+
+- Applied z-score normalization on training features  
+
+- Conducted PCA on standardized training data and test set 
+
+
+---
+&lt;div class="presenter-note"&gt;Presenter: Qingyu&lt;/div&gt;
+# LDA/QDA Comparison Table
+
+| Model | Class | Precision | Recall | F1 Score |
+|:------|:------|:----------|:-------|:---------|
+| LDA   | &lt;30   | 0.0009    | 0.1176 | 0.0017   |
+| LDA   | &gt;30   | 0.1462    | 0.4867 | 0.2248   |
+| LDA   | NO    | 0.9343    | 0.5632 | 0.7028   |
+| QDA   | &lt;30   | 0.0348    | 0.1917 | 0.0589   |
+| QDA   | &gt;30   | 0.2016    | 0.4648 | 0.2812   |
+| QDA   | NO    | 0.8821    | 0.5741 | 0.6955   |
+
+**Macro F1 Score**: **LDA = 0.3098**, **QDA = 0.3452**
+
+
+
+- LDA and QDA achieved moderate macro F1 (~0.31–0.35) under PCA-only features.
+
+- “NO” class performed best due to class imbalance.
+
+- “&lt;30” was hardest to predict; QDA slightly outperformed LDA on all classes.
+
+
+---
+
+# k-NN Model
+
+- **k-Nearest Neighbors (k-NN)** is a non-parametric classifier  
+- Predicts a class based on the **majority vote** of the *k* nearest data points in feature space  
+- Sensitive to **distance** and **feature scale**
+
+### Our Implementation
+
+.pull-left[
+**Model 1: Basic k-NN**
+
+- k = 5 (fixed)  
+- No resampling or balancing  
+- Manual 5-fold cross-validation  
+- Imbalanced classes remain untreated
+]
+
+.pull-right[
+**Model 3: k-NN + SMOTE + PCA**
+
+- SMOTE: synthetically balances minority class `&lt;30`  
+- PCA: reduces feature dimensionality (95% variance retained)  
+- k tuned from 1–5 → **best k = 1**  
+- 5-fold CV using `caret`, optimized by **Macro F1-score**
+]
+
+&lt;div class="presenter-note"&gt;Presenter: Wyun&lt;/div&gt;
+---
+&lt;div class="presenter-note"&gt;Presenter: Wyun&lt;/div&gt;
+# k-NN Results
+| Metric                  | **Model 1** | **Model 3** |
+|-------------------------|-------------|-------------|
+| F1 - Class `&lt;30`        | 0.08        | **0.80**    |
+| Recall - Class `&lt;30`    | 0.06        | **0.94**    |
+| Precision - Class `&lt;30` | 0.14        | **0.68**    |
+| **Macro F1-score**      | 0.35        | **0.58**    |
+
+
+### Interpretation
+
+- Model 3 shows **major gains** for `&lt;30` recall and F1
+- Macro F1-score improved by over **65%**
+- Balancing + dimensionality reduction significantly improves class fairness
+
+
+---
+# SVM: Model Implementation
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+- The goal is to find the best boundary (hyperplane) that separates different classes in the data, so that the different groups of points are as far as possible.
+- Suitable for non-linear relationships
+- Limitation: Computational expensive for large datasets.
+.center[
+![SVM_flow](images/SVM_flow.png)
+]
+
+---
+# SVM: Model Evaluation
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+- Best hyperparameter: C = 5, Training Time: 2 hours 8 minutes
+
+| Class | Recall | Precision | F1-score  |
+|---------------|-------------|----|---|
+|**&lt;30**  | **0.0550** | **0.1607 **| **0.0820** |
+|&gt;30 | 0.3285 | 0.4112 |0.3652 |
+|No | 0.7338 | 0.5794 |0.6475 |
+
+- Macro F1-score: 0.3650
+
+- **Macro F1-score of 0.3650** indicates that the model improvement is required.
+- **Very low Precision and Recall for "&lt;30"** indicates poor performance in predicting minority class.
+- **High F1-score for "No"** indicates that model bias toward predicting the majority class.
+- The model struggled to handle class imbalance, resulting in poor performance on the minority class "&lt;30".
+
+
+---
+
+# What is Random Forest?
+.pull-left[
+- An **ensemble** of decision trees  
+- Each tree is trained on a **bootstrap sample**  
+- At each split: randomly choose **subset of features**
+- Final prediction:
+  - Classification → **Majority vote**
+]
+
+.center[
+![Random_forest](images/random_forest_diagram.png)
+]
+
+&lt;div class="presenter-note"&gt;Presenter: Sijing&lt;/div&gt;
+---
+#  Random Forests: Performance Summary
+&lt;div class="presenter-note"&gt;Presenter: Sijing&lt;/div&gt;
+
+- Training time: 10 mins
+- **Average Results Across 3 Folds:**
+
+| Class | Precision | Recall | F1 Score |
+|:------|----------:|-------:|---------:|
+| `&lt;30` | 0.2294    | 0.1117 | 0.1502   |
+| `&gt;30` | 0.4624    | 0.5142 | 0.4869   |
+| `NO`  | 0.6479    | 0.6691 | 0.6583   |
+
+- **Macro F1 Score**: **0.432**
+
+- The model's overall multi-class performance is relatively weak.
+
+- The imbalanced performance lowers the overall Macro F1, especially since the &lt;30 class significantly drags down the average.
+
+
+---
+# XGBoost: Model Implementation
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+- It is a boosted tree-based model where decision trees are built sequentially, each new tree aiming to correct the errors made by the previous one.
+
+.center[
+![XGBoost_flow](images/XGBoost_flow.png)
+]
+
+
+
+---
+
+# XGBoost: Model Evaluation
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+- Training Time: 32 minutes 
+
+| Class | Recall | Precision | F1-score  |
+|---------------|-------------|----|---|
+|**&lt;30**  | **0.3843** | **0.1783 **| **0.2435** |
+|&gt;30 | 0.4304 | 0.4634 |0.4461 |
+|No | 0.5531 | 0.6856 |0.6123 |
+
+- Macro F1-score: 0.4340
+
+#### Observations
+- **Macro F1-score of 0.43** indicates that the model improvement is required.
+- **Low Precision and Recall for "&lt;30"** indicates poor performance.
+- **High F1-score for "No"** indicates that model bias toward predicting the majority class.
+
+
+
+
+---
+# Conclusion &amp; Challenges
+&lt;div class="presenter-note"&gt;Presenter: Jasmine&lt;/div&gt;
+![](W06G01_files/figure-html/unnamed-chunk-1-1.png)&lt;!-- --&gt;
+
+- KNN achieved the highest Macro F1-score (~0.58) but longest training time (~5 hrs)
+- SVM required over 2 hours to train and achieved very low performance
+- XGB and RF provided a balanced performance with moderate training times.
+**Class Imbalance Challenge**: Models struggled with the "&lt;30" class (minority), showing low recall and precision.
+**Future enhancement**: SMOTE(advanced sampling technique) to better address class imbalance, increase dataset size.
+
+
+ 
+
+
+    </textarea>
+<style data-target="print-only">@media screen {.remark-slide-container{display:block;}.remark-slide-scaler{box-shadow:none;}}</style>
+<script src="https://remarkjs.com/downloads/remark-latest.min.js"></script>
+<script>var slideshow = remark.create({
+  "highlightStyle": "github",
+  "highlightLines": true,
+  "countIncrementalSlides": false
+});
+if (window.HTMLWidgets) slideshow.on('afterShowSlide', function (slide) {
+  window.dispatchEvent(new Event('resize'));
+});
+(function(d) {
+  var s = d.createElement("style"), r = d.querySelector(".remark-slide-scaler");
+  if (!r) return;
+  s.type = "text/css"; s.innerHTML = "@page {size: " + r.style.width + " " + r.style.height +"; }";
+  d.head.appendChild(s);
+})(document);
+
+(function(d) {
+  var el = d.getElementsByClassName("remark-slides-area");
+  if (!el) return;
+  var slide, slides = slideshow.getSlides(), els = el[0].children;
+  for (var i = 1; i < slides.length; i++) {
+    slide = slides[i];
+    if (slide.properties.continued === "true" || slide.properties.count === "false") {
+      els[i - 1].className += ' has-continuation';
+    }
+  }
+  var s = d.createElement("style");
+  s.type = "text/css"; s.innerHTML = "@media print { .has-continuation { display: none; } }";
+  d.head.appendChild(s);
+})(document);
+// delete the temporary CSS (for displaying all slides initially) when the user
+// starts to view slides
+(function() {
+  var deleted = false;
+  slideshow.on('beforeShowSlide', function(slide) {
+    if (deleted) return;
+    var sheets = document.styleSheets, node;
+    for (var i = 0; i < sheets.length; i++) {
+      node = sheets[i].ownerNode;
+      if (node.dataset["target"] !== "print-only") continue;
+      node.parentNode.removeChild(node);
+    }
+    deleted = true;
+  });
+})();
+// add `data-at-shortcutkeys` attribute to <body> to resolve conflicts with JAWS
+// screen reader (see PR #262)
+(function(d) {
+  let res = {};
+  d.querySelectorAll('.remark-help-content table tr').forEach(tr => {
+    const t = tr.querySelector('td:nth-child(2)').innerText;
+    tr.querySelectorAll('td:first-child .key').forEach(key => {
+      const k = key.innerText;
+      if (/^[a-z]$/.test(k)) res[k] = t;  // must be a single letter (key)
+    });
+  });
+  d.body.setAttribute('data-at-shortcutkeys', JSON.stringify(res));
+})(document);
+(function() {
+  "use strict"
+  // Replace <script> tags in slides area to make them executable
+  var scripts = document.querySelectorAll(
+    '.remark-slides-area .remark-slide-container script'
+  );
+  if (!scripts.length) return;
+  for (var i = 0; i < scripts.length; i++) {
+    var s = document.createElement('script');
+    var code = document.createTextNode(scripts[i].textContent);
+    s.appendChild(code);
+    var scriptAttrs = scripts[i].attributes;
+    for (var j = 0; j < scriptAttrs.length; j++) {
+      s.setAttribute(scriptAttrs[j].name, scriptAttrs[j].value);
+    }
+    scripts[i].parentElement.replaceChild(s, scripts[i]);
+  }
+})();
+(function() {
+  var links = document.getElementsByTagName('a');
+  for (var i = 0; i < links.length; i++) {
+    if (/^(https?:)?\/\//.test(links[i].getAttribute('href'))) {
+      links[i].target = '_blank';
+    }
+  }
+})();
+setInterval(function() {slideshow.gotoNextSlide();}, 20000);
+// adds .remark-code-has-line-highlighted class to <pre> parent elements
+// of code chunks containing highlighted lines with class .remark-code-line-highlighted
+(function(d) {
+  const hlines = d.querySelectorAll('.remark-code-line-highlighted');
+  const preParents = [];
+  const findPreParent = function(line, p = 0) {
+    if (p > 1) return null; // traverse up no further than grandparent
+    const el = line.parentElement;
+    return el.tagName === "PRE" ? el : findPreParent(el, ++p);
+  };
+
+  for (let line of hlines) {
+    let pre = findPreParent(line);
+    if (pre && !preParents.includes(pre)) preParents.push(pre);
+  }
+  preParents.forEach(p => p.classList.add("remark-code-has-line-highlighted"));
+})(document);</script>
+
+<script>
+slideshow._releaseMath = function(el) {
+  var i, text, code, codes = el.getElementsByTagName('code');
+  for (i = 0; i < codes.length;) {
+    code = codes[i];
+    if (code.parentNode.tagName !== 'PRE' && code.childElementCount === 0) {
+      text = code.textContent;
+      if (/^\\\((.|\s)+\\\)$/.test(text) || /^\\\[(.|\s)+\\\]$/.test(text) ||
+          /^\$\$(.|\s)+\$\$$/.test(text) ||
+          /^\\begin\{([^}]+)\}(.|\s)+\\end\{[^}]+\}$/.test(text)) {
+        code.outerHTML = code.innerHTML;  // remove <code></code>
+        continue;
+      }
+    }
+    i++;
+  }
+};
+slideshow._releaseMath(document);
+</script>
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+(function () {
+  var script = document.createElement('script');
+  script.type = 'text/javascript';
+  script.src  = 'https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-MML-AM_CHTML';
+  if (location.protocol !== 'file:' && /^https?:/.test(script.src))
+    script.src  = script.src.replace(/^https?:/, '');
+  document.getElementsByTagName('head')[0].appendChild(script);
+})();
+</script>
+  </body>
+</html>
